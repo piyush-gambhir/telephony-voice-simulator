@@ -4,7 +4,7 @@ Thank you for improving Telephony Voice Simulator.
 
 ## Development setup
 
-Prerequisites are Python 3.14, `uv`, Node 26.13.0 for development, pnpm 12.16.1, and `ffmpeg`.
+Prerequisites are Python 3.15, `uv`, Node 26.13.1 for development, pnpm 12.23.0, and `ffmpeg`.
 
 ```bash
 pnpm install
@@ -73,4 +73,4 @@ checks, and the production web build pass.
 By submitting a contribution, you agree that it is licensed under Apache-2.0
 and that you have the right to submit it.
 
-Node 26.13.0 is the local development baseline. Web CI checks Node 26.13.0; the optional Twilio Functions deployment retains its separate Node 24 contract.
+Node 26.13.1 is the local development baseline. Web CI checks Node 26.13.1; the optional Twilio Functions deployment retains its separate Node 24 contract.

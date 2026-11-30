@@ -22,6 +22,6 @@
     "predeploy": "npm run test:security"
   },
   "devDependencies": {
-    "twilio-run": "5.0.1"
+    "twilio-run": "6.0.0"
   }
 }

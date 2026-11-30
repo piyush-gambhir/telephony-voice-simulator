@@ -81,7 +81,7 @@ not represented as complete.
 
 ## Run locally
 
-Requirements are Node 26.13.0, pnpm 12.16.1, Python 3.14, `uv`, and `ffmpeg`. The `.nvmrc` and web-console Docker build use Node 26; CI uses the same Node 26 pin.
+Requirements are Node 26.13.1, pnpm 12.23.0, Python 3.15, `uv`, and `ffmpeg`. The `.nvmrc` and web-console Docker build use Node 26; CI uses the same Node 26 pin.
 
 ```bash
 pnpm install
