@@ -1,0 +1,4 @@
+# Standalone project: npm (package-lock.json) is what CI uses. This file only
+# keeps the secondary pnpm-lock.yaml aligned with the npm overrides.
+overrides:
+  execa@0.8.0>cross-spawn: 6.0.10
