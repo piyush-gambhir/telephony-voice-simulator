@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { Loader2, Plus, X } from "lucide-react";
 
 import { useConsole } from "@/components/console/console-provider";
@@ -53,7 +53,7 @@ function QueuePanel({ scenarios }: { scenarios: Scenario[] }) {
   const [queued, setQueued] = useState<{ number: string; scenario: string; queue: string[] } | null>(null);
   const valid = E164.test(number) && scenario.trim() !== "";
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     const result = await action.run(() => hosted.queue({ number, scenario: scenario.trim() }));
     if (result) setQueued(result);
@@ -111,7 +111,7 @@ function SmokePanel({ scenarios, ask }: { scenarios: Scenario[]; ask: Ask }) {
   const tracked = useOperation<{ passed: boolean; calls: GradedCall[] }>(op);
   const valid = E164.test(number) && scenario.trim() !== "" && (from === "" || E164.test(from));
 
-  function submit(event: FormEvent) {
+  function submit(event: SubmitEvent) {
     event.preventDefault();
     ask({
       title: "Place a smoke call?",
@@ -177,7 +177,7 @@ function GradePanel({ ask }: { ask: Ask }) {
     ? /^CA[0-9a-fA-F]{32}$/.test(sid)
     : E164.test(number) && Number.isInteger(lastCount) && lastCount >= 1 && lastCount <= 50;
 
-  function submit(event: FormEvent) {
+  function submit(event: SubmitEvent) {
     event.preventDefault();
     const request = mode === "sid" ? { call_sid: sid } : { number, last: lastCount };
     const scope = mode === "sid" ? `call ${sid}` : `the last ${lastCount} calls to ${formatAddress(number)}`;
@@ -280,7 +280,7 @@ function AgentCallPanel({ scenarios, ask }: { scenarios: Scenario[]; ask: Ask })
   const tracked = useOperation<AgentCallResult>(op);
   const valid = scenario.trim() !== "";
 
-  function submit(event: FormEvent) {
+  function submit(event: SubmitEvent) {
     event.preventDefault();
     ask({
       title: "Dispatch the LiveKit agent?",
@@ -365,7 +365,7 @@ function DeployPanel({ scenarios, ask }: { scenarios: Scenario[]; ask: Ask }) {
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   }
 
-  function submit(event: FormEvent) {
+  function submit(event: SubmitEvent) {
     event.preventDefault();
     ask({
       title: "Deploy the hosted callee?",

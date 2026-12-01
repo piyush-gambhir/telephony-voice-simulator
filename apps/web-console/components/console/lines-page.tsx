@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type SubmitEvent, type ReactNode } from "react";
 import { CloudDownload, History, Link2, Loader2, Plus, Trash2 } from "lucide-react";
 
 import { useConsole } from "@/components/console/console-provider";
@@ -196,7 +196,7 @@ function AddLineForm({ onDone }: { onDone: () => void }) {
 
   const [validation, setValidation] = useState<string | null>(null);
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (!connection) return;
     if (!name.trim() || !address.trim()) return setValidation("Give the line a name and an address.");

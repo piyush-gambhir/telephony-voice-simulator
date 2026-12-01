@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { Loader2, PhoneIncoming, Plus, X } from "lucide-react";
 
 import { EmptyStrip, Field, formatAddress, Panel, PanelTitle } from "@/components/console/kit";
@@ -62,7 +62,7 @@ export function PbxRoute({ map }: { map: DealerMap }) {
     method !== NO_TRANSFER && !target.trim() && "A transfer needs a target, for example ext:1200.",
   ].filter(Boolean) as string[];
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (problems.length) return;
     const body: DealerCallRequest = {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type SubmitEvent, type ReactNode } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 
 import { OperationPanel, useOperation } from "@/components/console/operation-panel";
@@ -238,7 +238,7 @@ function ImportSection() {
     && (mode === "source" ? source.trim() !== "" : callId.trim() !== "" && timesValid);
   const running = tracked != null && (tracked.status === "queued" || tracked.status === "running");
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (!valid) return;
     const common = {
@@ -475,7 +475,7 @@ function PublicSection() {
   const [result, setResult] = useState<{ valid: boolean; referenced_assets: unknown } | null>(null);
   const valid = allowlist.trim() !== "";
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (!valid) return;
     setResult(null);
