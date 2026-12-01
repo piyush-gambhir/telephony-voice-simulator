@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { Loader2 } from "lucide-react";
 
 import { DataTable, Field, MISSING, Panel, PanelTitle, Td, Th } from "@/components/console/kit";
@@ -52,7 +52,7 @@ export function PbxCapacity({ map }: { map: DealerMap }) {
   );
   const channelsValid = channelsInput.trim() === "" || /^[1-9]\d*$/.test(channelsInput.trim());
 
-  function apply(event: FormEvent) {
+  function apply(event: SubmitEvent) {
     event.preventDefault();
     if (!channelsValid) return;
     setChannels(channelsInput.trim() ? Number(channelsInput.trim()) : undefined);

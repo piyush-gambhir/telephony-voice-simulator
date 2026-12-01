@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { type SubmitEvent, useMemo, useState } from "react";
 import { Loader2, Save, X } from "lucide-react";
 
 import { scenariosForProvider } from "@/lib/scenario-compatibility";
@@ -102,7 +102,7 @@ export function ProviderConnectionEditor({
   );
   const [validation, setValidation] = useState<string | null>(null);
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     setValidation(null);
     try {
@@ -230,7 +230,7 @@ export function EndpointEditor({
     }
   }
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (
       await onSave({
@@ -377,7 +377,7 @@ export function DirectoryEntryEditor({
   const [ringTimeout, setRingTimeout] = useState(String(entry.ring_timeout));
   const [enabled, setEnabled] = useState(entry.enabled);
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (
       await onSave({

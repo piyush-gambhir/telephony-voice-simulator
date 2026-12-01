@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type SubmitEvent, type ReactNode } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 
 import { useConsole } from "@/components/console/console-provider";
@@ -100,7 +100,7 @@ function AddProviderForm({ onDone }: { onDone: () => void }) {
   const [validation, setValidation] = useState<string | null>(null);
   const descriptor = data.catalog.find((item) => item.key === provider);
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     setValidation(null);
     let parsed: Record<string, unknown>;
@@ -289,7 +289,7 @@ function AddExtensionForm({ onDone }: { onDone: () => void }) {
 
   const [validation, setValidation] = useState<string | null>(null);
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (!connectionId) return setValidation("Choose a provider.");
     if (!/^[0-9]{4}$/.test(extension)) return setValidation("The extension must be four digits.");

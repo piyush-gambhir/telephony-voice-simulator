@@ -4,7 +4,7 @@ Thank you for improving Telephony Voice Simulator.
 
 ## Development setup
 
-Prerequisites are Python 3.15, `uv`, Node 26.13.1 for development, pnpm 12.23.0, and `ffmpeg`.
+Prerequisites are Python 3.15, `uv`, Node 26.13.1 for development, pnpm 12.25.1, and `ffmpeg`.
 
 ```bash
 pnpm install

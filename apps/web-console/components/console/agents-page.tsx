@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useMemo, useState, type SubmitEvent, type ReactNode } from "react";
 import { Loader2, PhoneOutgoing, Search, Timer } from "lucide-react";
 
 import {
@@ -123,7 +123,7 @@ function RestAgent({ scenarios }: { scenarios: Scenario[] }) {
     setRecord(result ? { id, record: result.record, outcome: result.outcome as unknown as Outcome } : null);
   }
 
-  function submitLookup(event: FormEvent) {
+  function submitLookup(event: SubmitEvent) {
     event.preventDefault();
     if (lookupId.trim()) void lookUp(lookupId.trim());
   }

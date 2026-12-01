@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type SubmitEvent, type ReactNode } from "react";
 import { Loader2, X } from "lucide-react";
 
 import { ActionError } from "@/components/console/hosted-parts";
@@ -83,7 +83,7 @@ export function PointForm({ number, ask, onApplied, onClose }: { number: Account
     };
   }
 
-  async function preview(event: FormEvent) {
+  async function preview(event: SubmitEvent) {
     event.preventDefault();
     const request = body(true);
     const started = generation.current;
@@ -223,7 +223,7 @@ export function RevertForm({
   const generation = useRef(0);
   const action = useAction();
 
-  async function preview(event: FormEvent) {
+  async function preview(event: SubmitEvent) {
     event.preventDefault();
     const chosen = backup;
     const started = generation.current;
