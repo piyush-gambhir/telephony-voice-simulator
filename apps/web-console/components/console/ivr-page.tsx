@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, PhoneIncoming } from "lucide-react";
@@ -68,7 +68,7 @@ export function IvrPage() {
 
   const recent = results.filter((result) => result.run && (result.run.extension || result.run.result.extension));
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (!endpoint) return;
     const runId = await actions.createIvrSimulation({

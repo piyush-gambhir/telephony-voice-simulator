@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
@@ -56,7 +56,7 @@ export function QueueRunSheet({
     fixed ?? (compatible.some((item) => item.name === scenarioName) ? scenarioName : compatible[0]?.name ?? "");
   const available = Boolean(endpoint?.enabled && connection?.enabled !== false);
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (!endpoint || !scenario) return;
     const runId = await actions.createRun(endpoint.id, scenario);

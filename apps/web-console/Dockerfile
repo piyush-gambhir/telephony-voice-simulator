@@ -1,7 +1,7 @@
 FROM node:26.13.1-alpine AS build
 
 RUN apk add --no-cache python3 py3-yaml ffmpeg
-RUN npm install --global pnpm@12.23.0
+RUN npm install --global pnpm@12.25.1
 
 WORKDIR /workspace
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
