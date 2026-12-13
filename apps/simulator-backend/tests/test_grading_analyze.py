@@ -184,3 +184,18 @@ def test_silent_first_window_does_not_disprove_a_later_mark(tmp_path):
         'message_recording_window': {'audio_duration': 1, 'marks': {'play_end:first.wav': 1}},
     }, {'expect': {'agent_speech_after': {'mark': 'play_end:later.wav', 'max': 4}}}, None)
     assert analysis['checks'][0]['passed'] is None
+
+
+def test_mailbox_transcription_reads_scribe_text(tmp_path, monkeypatch, elevenlabs_sdk):
+    import httpx
+
+    from telephony_voice_simulator.grading import analyze
+
+    audio = tmp_path / "message.wav"
+    audio.write_bytes(b"RIFF")
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "k")
+    seen = elevenlabs_sdk(lambda _r: httpx.Response(200, json={
+        "language_code": "en", "language_probability": 1.0, "text": " Please call back. ",
+        "words": []}))
+    assert analyze.transcribe_recording(audio) == "Please call back."
+    assert b'name="model_id"\r\n\r\nscribe_v2' in seen[0].content

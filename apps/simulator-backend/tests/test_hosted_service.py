@@ -13,7 +13,7 @@ from telephony_voice_simulator.telephony.twilio.hosted import grade as grade_hos
 
 
 class FakeSync:
-    """A Sync document store behind httpx.MockTransport, with revisions."""
+    """A Sync document store behind the Twilio SDK and httpx.MockTransport, with revisions."""
 
     def __init__(self, doc: dict | None = None) -> None:
         self.doc = doc
@@ -33,8 +33,11 @@ class FakeSync:
         self.revision += 1
         return httpx.Response(200, json={})
 
-    def client(self) -> httpx.Client:
-        return httpx.Client(transport=httpx.MockTransport(self.handler))
+    def client(self):
+        from conftest import _MockTwilioHttp
+        from twilio.rest import Client
+
+        return Client("AC1", "token", http_client=_MockTwilioHttp(self.handler), environment={})
 
 
 @pytest.fixture()
@@ -112,7 +115,7 @@ def test_grade_by_number_grades_inbound_legs_and_skips_non_sim_calls(monkeypatch
         return {"call_sid": sid, "analysis": {"passed": True, "checks": []}}
 
     legs = [{"sid": "CA1", "direction": "inbound"}, {"sid": "CA2", "direction": "inbound"}]
-    monkeypatch.setattr(grade_hosted, "twilio_client", lambda: (httpx.Client(), "AC1"))
+    monkeypatch.setattr(grade_hosted, "twilio_client", lambda: (object(), "AC1"))
     monkeypatch.setattr(grade_hosted, "inbound_legs", lambda *_a: legs)
     monkeypatch.setattr(
         grade_hosted, "grade_call_detail",

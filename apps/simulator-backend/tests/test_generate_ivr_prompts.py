@@ -125,3 +125,19 @@ def test_elevenlabs_v3_uses_robust_neutral_settings() -> None:
         "speed": 1.0,
     }
     assert prompts._elevenlabs_seed() == 42
+
+
+def test_elevenlabs_render_sends_the_tts_request(tmp_path, monkeypatch, elevenlabs_sdk) -> None:
+    import httpx
+
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "k")
+    monkeypatch.setenv("ELEVENLABS_VOICE_ID", "voice1")
+    seen = elevenlabs_sdk(lambda _r: httpx.Response(200, content=b"mp3"))
+    out = tmp_path / "p.mp3"
+    meta = prompts._elevenlabs("Press one.", out, {})
+    assert out.read_bytes() == b"mp3"
+    assert meta["engine"] == "elevenlabs"
+    assert str(seen[0].url) == (
+        "https://api.elevenlabs.io/v1/text-to-speech/voice1?output_format=mp3_44100_128"
+    )
+    assert json.loads(seen[0].content)["text"] == "Press one."

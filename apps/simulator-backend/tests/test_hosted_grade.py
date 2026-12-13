@@ -6,7 +6,7 @@ import pytest
 from telephony_voice_simulator.telephony.twilio.hosted import grade as grade_hosted
 
 
-def test_hosted_grade_without_message_audio_is_indeterminate(tmp_path, monkeypatch):
+def test_hosted_grade_without_message_audio_is_indeterminate(tmp_path, monkeypatch, twilio_sdk):
     monkeypatch.setattr(grade_hosted, 'PSTN_RESULTS_DIR', tmp_path)
     monkeypatch.setattr(grade_hosted, '_load_scenario', lambda _name: {
         'name': 'quiet', 'machine': {'main': [{'hold': 5}]}, 'expect': {'agent_spoke': False},
@@ -17,14 +17,13 @@ def test_hosted_grade_without_message_audio_is_indeterminate(tmp_path, monkeypat
             return httpx.Response(200, json={'data': {'scenario': 'quiet', 'digits': []}})
         return httpx.Response(200, json={'recordings': []})
 
-    client = httpx.Client(transport=httpx.MockTransport(handler))
-    call = grade_hosted.grade_call_detail(client, 'AC1', 'CA1')
+    call = grade_hosted.grade_call_detail(twilio_sdk(handler), 'AC1', 'CA1')
     check = next(c for c in call['analysis']['checks'] if c['check'] == 'agent_spoke')
     assert check['passed'] is None
     assert call['analysis']['passed'] is None
 
 
-def test_hosted_grade_aligns_message_timing_to_default_mark(tmp_path, monkeypatch):
+def test_hosted_grade_aligns_message_timing_to_default_mark(tmp_path, monkeypatch, twilio_sdk):
     import io
 
     import soundfile as sf
@@ -47,29 +46,31 @@ def test_hosted_grade_aligns_message_timing_to_default_mark(tmp_path, monkeypatc
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.host == 'sync.twilio.com':
             return httpx.Response(200, json={'data': {'scenario': 'beep', 'digits': []}})
-        if request.url.path.endswith('.wav'):
-            return httpx.Response(200, content=wav.getvalue())
+        assert request.url.params['CallSid'] == 'CA1'
         return httpx.Response(200, json={'recordings': [{
-            'sid': 'RE1', 'source': 'RecordVerb', 'date_created': '1',
+            'sid': 'RE1', 'source': 'RecordVerb', 'date_created': 'Tue, 01 Dec 2026 10:00:00 +0000',
             'uri': '/2010-04-01/Accounts/AC1/Recordings/RE1.json',
         }]})
 
-    client = httpx.Client(transport=httpx.MockTransport(handler))
-    call = grade_hosted.grade_call_detail(client, 'AC1', 'CA1')
+    def audio(_client, uri):
+        assert uri == '/2010-04-01/Accounts/AC1/Recordings/RE1.json'
+        return httpx.Response(200, content=wav.getvalue())
+
+    monkeypatch.setattr(grade_hosted, '_recording_audio', audio)
+
+    call = grade_hosted.grade_call_detail(twilio_sdk(handler), 'AC1', 'CA1')
     check = next(c for c in call['analysis']['checks'] if c['check'] == 'message_start_after')
     assert check['passed'] is True
 
 
-def test_smoke_caller_defaults_to_another_voice_line():
+def test_smoke_caller_defaults_to_another_voice_line(twilio_sdk):
     lines = [
         {'phone_number': '+15555550100', 'capabilities': {'voice': True}},
         {'phone_number': '+15555550101', 'capabilities': {'voice': False}},
         {'phone_number': '+15555550102', 'capabilities': {'voice': True}},
     ]
-    client = httpx.Client(transport=httpx.MockTransport(
-        lambda _r: httpx.Response(200, json={'incoming_phone_numbers': lines})))
+    client = twilio_sdk(lambda _r: httpx.Response(200, json={'incoming_phone_numbers': lines}))
     assert grade_hosted._other_line(client, 'AC1', '+15555550100') == '+15555550102'
-    only = httpx.Client(transport=httpx.MockTransport(
-        lambda _r: httpx.Response(200, json={'incoming_phone_numbers': lines[:2]})))
+    only = twilio_sdk(lambda _r: httpx.Response(200, json={'incoming_phone_numbers': lines[:2]}))
     with pytest.raises(ValueError, match='no other voice line'):
         grade_hosted._other_line(only, 'AC1', '+15555550100')
