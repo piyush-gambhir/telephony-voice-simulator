@@ -25,7 +25,6 @@ Used through ``telephony-voice-sim hosted agent-call``. Missing environment rais
 
 from __future__ import annotations
 
-import email.utils
 import os
 import time
 import uuid
@@ -56,8 +55,7 @@ async def trigger(scenario: str, queue: bool, log: Log = _no_log) -> dict:
     agent_name = _env("AGENT_NAME")
     if queue:
         client, _account = twilio_client()
-        with client:
-            pending = queue_scenario(client, sim_number, scenario)
+        pending = queue_scenario(client, sim_number, scenario)
         log(f"queued {scenario} on {sim_number} (queue={pending})")
     call_id = f"sim-{uuid.uuid4().hex[:12]}"
     room = f"voicesim-{call_id[-6:]}"
@@ -101,15 +99,13 @@ def wait_for_inbound_leg(
     client, account = twilio_client()
     log("waiting for the inbound leg at the sim number")
     deadline = time.time() + timeout
-    with client:
-        while time.time() < deadline:
-            time.sleep(10)
-            fresh = [
-                c
-                for c in inbound_legs(client, account, sim_number, 5)
-                if email.utils.parsedate_to_datetime(c["date_created"]).timestamp()
-                >= dispatched_at - 30
-            ]
-            if fresh and fresh[0]["status"] in ("completed", "no-answer", "busy", "failed"):
-                return fresh[0]["sid"]
+    while time.time() < deadline:
+        time.sleep(10)
+        fresh = [
+            c
+            for c in inbound_legs(client, account, sim_number, 5)
+            if c["date_created"].timestamp() >= dispatched_at - 30
+        ]
+        if fresh and fresh[0]["status"] in ("completed", "no-answer", "busy", "failed"):
+            return fresh[0]["sid"]
     return None

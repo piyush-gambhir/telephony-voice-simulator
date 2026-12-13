@@ -9,7 +9,9 @@ import re
 from xml.sax.saxutils import escape
 
 from aiohttp import ClientSession, ClientTimeout, encode_basic_auth
+from twilio.base.exceptions import TwilioException
 
+from .sdk import async_rest_client, http_status
 from .security import call_results_dir
 from .state import call_is_deleted, call_store
 from .twiml import public_url
@@ -38,12 +40,13 @@ def recording_media_url(recording_sid: str) -> str | None:
 
 
 def audit_recording_payload() -> dict[str, str]:
+    """Arguments for the SDK's call recording create."""
     return {
-        "RecordingChannels": "dual",
-        "RecordingTrack": "both",
-        "RecordingStatusCallback": public_url("/twilio/recording"),
-        "RecordingStatusCallbackMethod": "POST",
-        "RecordingStatusCallbackEvent": "completed absent",
+        "recording_channels": "dual",
+        "recording_track": "both",
+        "recording_status_callback": public_url("/twilio/recording"),
+        "recording_status_callback_method": "POST",
+        "recording_status_callback_event": "completed absent",
     }
 
 
@@ -88,23 +91,22 @@ async def start_audit_recording(call_sid: str, to_number: str = "", *, force: bo
     token = os.environ.get("TWILIO_AUTH_TOKEN", "")
     if not account or not token:
         return {"started": False, "error": "Twilio credentials unavailable"}
-    url = f"https://api.twilio.com/2010-04-01/Accounts/{account}/Calls/{call_sid}/Recordings.json"
     try:
-        async with ClientSession(
-            headers={"Authorization": encode_basic_auth(account, token)},
-            timeout=ClientTimeout(total=2.5),
-        ) as http:
-            async with http.post(
-                url,
-                data=audit_recording_payload(),
-            ) as resp:
-                payload = await resp.json(content_type=None)
-                return {
-                    "started": resp.status in (200, 201),
-                    "http": resp.status,
-                    "sid": payload.get("sid"),
-                    "status": payload.get("status"),
-                }
+        client = async_rest_client(account, token, timeout=2.5)
+        try:
+            response = await client.calls(call_sid).recordings.create_with_http_info_async(
+                **audit_recording_payload()
+            )
+        finally:
+            await client.http_client.close()
+        return {
+            "started": response.status_code in (200, 201),
+            "http": response.status_code,
+            "sid": response.data.sid,
+            "status": response.data.status,
+        }
+    except TwilioException as exc:
+        return {"started": False, "http": http_status(exc), "sid": None, "status": None}
     except Exception as exc:
         return {"started": False, "error": str(exc)[:160]}
 

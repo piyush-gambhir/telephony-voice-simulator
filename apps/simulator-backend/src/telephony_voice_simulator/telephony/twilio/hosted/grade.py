@@ -8,7 +8,9 @@ involving the voice agent. ``grade_call_detail`` pulls the Sync call doc (scenar
 digits), downloads the recordings, and runs the same analyzer as server mode.
 
 Functions raise ``ValueError`` (bad input or missing credentials), ``LookupError``
-(unknown scenario or call) and ``httpx.HTTPError``; the service layer maps them.
+(unknown scenario or call), ``TwilioException`` (a Twilio request failed) and
+``requests.RequestException`` / ``httpx.HTTPError`` (no response); the service layer
+maps them.
 """
 
 from __future__ import annotations
@@ -24,15 +26,17 @@ from xml.sax.saxutils import escape
 
 import httpx
 import yaml
+from twilio.base.exceptions import TwilioException
+from twilio.rest import Client
 
 from ....grading.analyze import analyze_call
 from ....grading.checks import summarize_checks
 from ....paths import ASSETS_DIR, RESULTS_DIR, SCENARIOS_DIR
 from ..compile import CompiledScenario, compile_scenario
+from ..sdk import fields, http_status, rest_client
 
 PSTN_RESULTS_DIR = RESULTS_DIR / "pstn"
-API = "https://api.twilio.com/2010-04-01"
-SYNC = "https://sync.twilio.com/v1/Services/default"
+TIMEOUT_SECONDS = 60
 
 
 Log = Callable[[str], None]
@@ -42,23 +46,26 @@ def _no_log(_line: str) -> None:
     return None
 
 
-def twilio_client() -> tuple[httpx.Client, str]:
+def twilio_client() -> tuple[Client, str]:
     sid = os.environ.get("TWILIO_ACCOUNT_SID", "")
     token = os.environ.get("TWILIO_AUTH_TOKEN", "")
     if not sid or not token:
         raise ValueError("Set TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN")
-    return httpx.Client(auth=(sid, token), timeout=60), sid
+    return rest_client(sid, token, timeout=TIMEOUT_SECONDS), sid
 
 
-def _other_line(client: httpx.Client, account: str, number: str) -> str:
+def _documents(client: Client):
+    return client.sync.v1.services("default").documents
+
+
+def _other_line(client: Client, account: str, number: str) -> str:
     """A voice-capable number on the account other than ``number``, to place the call from."""
-    resp = client.get(
-        f"{API}/Accounts/{account}/IncomingPhoneNumbers.json", params={"PageSize": 1000}
+    lines = client.api.v2010.accounts(account).incoming_phone_numbers.list(
+        page_size=1000, limit=1000
     )
-    resp.raise_for_status()
-    for line in resp.json().get("incoming_phone_numbers") or []:
-        if line.get("phone_number") != number and (line.get("capabilities") or {}).get("voice"):
-            return str(line["phone_number"])
+    for line in lines:
+        if line.phone_number != number and (line.capabilities or {}).get("voice"):
+            return str(line.phone_number)
     raise ValueError(f"the Twilio account has no other voice line to call {number} from")
 
 
@@ -103,29 +110,35 @@ def _apply_expected_voicemail_override(
     return patched
 
 
-def queue_scenario(client: httpx.Client, number: str, scenario: str) -> list[str]:
-    """Append a scenario to the number's hosted queue and return the new queue."""
+def queue_scenario(client: Client, number: str, scenario: str) -> list[str]:
+    """Append a scenario to the number's hosted queue and return the new queue.
+
+    Writes are conditional on the revision read; a conflicting write (409/412) retries.
+    """
     _load_scenario(scenario)
     name = f"queue-{number}"
-    for _attempt in range(5):
-        resp = client.get(f"{SYNC}/Documents/{name}")
-        if resp.status_code == 200:
-            doc = resp.json()
-            data = dict(doc.get("data") or {})
-            data["queue"] = [*data.get("queue", []), scenario]
-            resp = client.post(
-                f"{SYNC}/Documents/{name}",
-                data={"Data": json.dumps(data), "Ttl": "86400"},
-                headers={"If-Match": str(doc.get("revision", ""))},
-            )
-        else:
-            data = {"queue": [scenario]}
-            resp = client.post(f"{SYNC}/Documents", data={
-                "UniqueName": name, "Data": json.dumps(data), "Ttl": "86400",
-            })
-        if resp.status_code not in (409, 412):
-            break
-    resp.raise_for_status()
+    documents = _documents(client)
+    attempts = 5
+    for attempt in range(attempts):
+        try:
+            doc = documents(name).fetch()
+        except TwilioException:
+            doc = None
+        try:
+            if doc is not None:
+                data = dict(doc.data or {})
+                data["queue"] = [*data.get("queue", []), scenario]
+                documents(name).update(
+                    data=data, ttl=86400, if_match=str(doc.revision or "")
+                )
+            else:
+                data = {"queue": [scenario]}
+                documents.create(unique_name=name, data=data, ttl=86400)
+        except TwilioException as exc:
+            if http_status(exc) in (409, 412) and attempt < attempts - 1:
+                continue
+            raise
+        break
     return list(data["queue"])
 
 
@@ -175,18 +188,19 @@ def _caller_twiml(scenario: dict) -> str:
     )
 
 
-def inbound_legs(client: httpx.Client, account: str, number: str, limit: int) -> list[dict]:
-    """Recent calls to the sim number that the machine answered (inbound legs)."""
-    resp = client.get(
-        f"{API}/Accounts/{account}/Calls.json",
-        params={"To": number, "PageSize": limit},
+def inbound_legs(client: Client, account: str, number: str, limit: int) -> list[dict]:
+    """Recent calls to the sim number that the machine answered (inbound legs).
+
+    ``date_created`` is a ``datetime``.
+    """
+    calls = client.api.v2010.accounts(account).calls.list(
+        to=number, page_size=limit, limit=limit
     )
-    resp.raise_for_status()
-    return [c for c in resp.json().get("calls", []) if c["direction"].startswith("inbound")]
+    return [fields(c) for c in calls if (c.direction or "").startswith("inbound")]
 
 
 def smoke_call(
-    client: httpx.Client,
+    client: Client,
     account: str,
     *,
     number: str,
@@ -202,18 +216,15 @@ def smoke_call(
     from_number = from_number or _other_line(client, account, number)
     queue = queue_scenario(client, number, scenario)
     log(f"queued {scenario} on {number} (queue={queue})")
-    resp = client.post(
-        f"{API}/Accounts/{account}/Calls.json",
-        data={"To": number, "From": from_number, "Twiml": _caller_twiml(raw)},
-    )
-    resp.raise_for_status()
-    caller_sid = resp.json()["sid"]
+    calls = client.api.v2010.accounts(account).calls
+    caller_sid = calls.create(to=number, from_=from_number, twiml=_caller_twiml(raw)).sid
     log(f"caller leg: {caller_sid}, waiting for completion")
     for _ in range(40):
         time.sleep(5)
-        status = (
-            client.get(f"{API}/Accounts/{account}/Calls/{caller_sid}.json").json().get("status")
-        )
+        try:
+            status = calls(caller_sid).fetch().status
+        except TwilioException:
+            status = None
         log(f"  status={status}")
         if status in ("completed", "failed", "busy", "no-answer", "canceled"):
             break
@@ -239,8 +250,17 @@ def _compiled(raw: dict, log: Log = _no_log) -> CompiledScenario | None:
         return None
 
 
+def _recording_audio(client: Client, uri: str) -> httpx.Response:
+    """Download a recording as WAV; the SDK decodes every response as text, so not via it."""
+    return httpx.get(
+        f"https://api.twilio.com{uri.replace('.json', '.wav')}",
+        auth=(client.username, client.password),
+        timeout=TIMEOUT_SECONDS,
+    )
+
+
 def grade_call_detail(
-    client: httpx.Client,
+    client: Client,
     account: str,
     call_sid: str,
     *,
@@ -250,26 +270,25 @@ def grade_call_detail(
     log: Log = _no_log,
 ) -> dict | None:
     """Grade one sim-side leg and return the full call record, or None."""
-    doc = client.get(f"{SYNC}/Documents/call-{call_sid}")
-    if doc.status_code != 200:
+    try:
+        call_state = _documents(client)(f"call-{call_sid}").fetch().data
+    except TwilioException:
         log(f"{call_sid}: no sim state doc (was this a sim call?)")
         return None
-    call_state = doc.json()["data"]
     out_dir = PSTN_RESULTS_DIR / call_sid
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    recordings = (
-        client.get(f"{API}/Accounts/{account}/Recordings.json", params={"CallSid": call_sid})
-        .json()
-        .get("recordings", [])
-    )
+    try:
+        recordings = client.api.v2010.accounts(account).recordings.list(call_sid=call_sid)
+    except TwilioException:
+        recordings = []
     files: list[str] = []
     mailbox_files: list[str] = []
     recording_metadata: list[dict] = []
-    for i, rec in enumerate(sorted(recordings, key=lambda r: r["date_created"])):
-        media = client.get(f"https://api.twilio.com{rec['uri'].replace('.json', '.wav')}")
+    for i, rec in enumerate(sorted(recordings, key=lambda r: r.date_created)):
+        media = _recording_audio(client, rec.uri)
         if media.status_code == 200:
-            source = str(rec.get("source") or "unknown")
+            source = str(rec.source or "unknown")
             safe_source = "".join(ch if ch.isalnum() else "-" for ch in source).strip("-").lower()
             path = out_dir / f"recording-{i}-{safe_source or 'unknown'}.wav"
             path.write_bytes(media.content)
@@ -278,10 +297,10 @@ def grade_call_detail(
                 mailbox_files.append(str(path))
             recording_metadata.append(
                 {
-                    "sid": rec.get("sid"),
+                    "sid": rec.sid,
                     "source": source,
-                    "channels": rec.get("channels"),
-                    "duration": rec.get("duration"),
+                    "channels": rec.channels,
+                    "duration": rec.duration,
                     "file": str(path),
                 }
             )
