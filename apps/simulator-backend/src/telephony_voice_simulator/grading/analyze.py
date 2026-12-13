@@ -121,20 +121,17 @@ def _allowed_identity_preamble(tokens: list[str], customer_name: str) -> bool:
 
 
 def _transcribe_elevenlabs(path: Path, key: str) -> str | None:
-    import httpx
+    from ..integrations.elevenlabs import NO_RETRIES, sdk_client
 
     model = os.environ.get("ELEVENLABS_STT_MODEL", "scribe_v2")
     try:
         with path.open("rb") as fh:
-            resp = httpx.post(
-                "https://api.elevenlabs.io/v1/speech-to-text",
-                headers={"xi-api-key": key},
-                data={"model_id": model},
-                files={"file": (path.name, fh, "audio/wav")},
-                timeout=120,
+            result = sdk_client(key, timeout=120).speech_to_text.convert(
+                model_id=model,
+                file=(path.name, fh, "audio/wav"),
+                request_options=NO_RETRIES,
             )
-        resp.raise_for_status()
-        return str(resp.json().get("text", "")).strip()
+        return str(result.dict().get("text", "")).strip()
     except Exception:
         return None
 

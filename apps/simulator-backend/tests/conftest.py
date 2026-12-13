@@ -97,3 +97,29 @@ class _MockAsyncTwilioHttp(_MockTwilioHttp):
 
     async def close(self):
         return None
+
+
+@pytest.fixture()
+def elevenlabs_sdk(monkeypatch):
+    """Route ``elevenlabs.sdk_client`` to a real SDK client over an httpx handler.
+
+    Returns the requests seen.
+    """
+    import httpx
+    from elevenlabs.client import ElevenLabs
+
+    seen = []
+
+    def install(handler):
+        def recorded(request):
+            seen.append(request)
+            return handler(request)
+
+        def build(key, *, timeout):
+            return ElevenLabs(api_key=key, httpx_client=httpx.Client(
+                transport=httpx.MockTransport(recorded)))
+
+        monkeypatch.setattr(elevenlabs, 'sdk_client', build)
+        return seen
+
+    return install

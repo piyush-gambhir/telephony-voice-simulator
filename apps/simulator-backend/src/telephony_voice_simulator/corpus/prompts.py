@@ -17,7 +17,9 @@ from typing import Any, Callable
 
 import httpx
 import yaml
+from elevenlabs.core.api_error import ApiError
 
+from ..integrations import elevenlabs as elevenlabs_api
 from ..paths import IVR_PROMPTS_CONFIG, IVR_PROMPTS_OUTPUT_DIR
 
 DEFAULT_ELEVENLABS_MODEL_ID = "eleven_v3"
@@ -102,20 +104,16 @@ def _elevenlabs(
     )
     voice_settings = _elevenlabs_voice_settings(config, model)
     seed = _elevenlabs_seed()
-    response = httpx.post(
-        f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
-        params={"output_format": "mp3_44100_128"},
-        headers={"xi-api-key": api_key, "Content-Type": "application/json"},
-        json={
-            "text": text,
-            "model_id": model,
-            "voice_settings": voice_settings,
-            "seed": seed,
-        },
-        timeout=90,
+    audio = elevenlabs_api.sdk_client(api_key, timeout=90).text_to_speech.convert(
+        voice_id,
+        text=text,
+        model_id=model,
+        voice_settings=voice_settings,
+        seed=seed,
+        output_format="mp3_44100_128",
+        request_options=elevenlabs_api.NO_RETRIES,
     )
-    response.raise_for_status()
-    output.write_bytes(response.content)
+    output.write_bytes(b"".join(audio))
     voice_fingerprint = hashlib.sha256(voice_id.encode()).hexdigest()[:12]
     return {
         "engine": "elevenlabs",
@@ -336,7 +334,9 @@ def render_prompts(
             if render is None:
                 render = ENGINES[_select_engine(engine)]
             metadata = render(prompt_text, output, config)
-        except (OSError, RuntimeError, subprocess.CalledProcessError, httpx.HTTPError) as exc:
+        except (
+            OSError, RuntimeError, subprocess.CalledProcessError, httpx.HTTPError, ApiError
+        ) as exc:
             raise RuntimeError(f"failed {name}: {exc}") from exc
         if not _has_audio(output):
             output.unlink(missing_ok=True)

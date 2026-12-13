@@ -292,28 +292,27 @@ def _tts_elevenlabs(
             "ELEVENLABS_VOICE_ID"
         )
 
-    import httpx
+    from ..integrations.elevenlabs import NO_RETRIES, sdk_client
 
     model = os.environ.get(
         "ELEVENLABS_MODEL_ID", DEFAULT_ELEVENLABS_MODEL_ID
     ).strip() or DEFAULT_ELEVENLABS_MODEL_ID
     seed = _elevenlabs_seed()
     voice_settings = _elevenlabs_voice_settings(model)
-    response = httpx.post(
-        f"https://api.elevenlabs.io/v1/text-to-speech/{quote(voice_id, safe='')}",
-        params={"output_format": "mp3_44100_128"},
-        headers={"xi-api-key": key, "Content-Type": "application/json"},
-        json={
-            "text": text,
-            "model_id": model,
-            "voice_settings": voice_settings,
-            "seed": seed,
-        },
-        timeout=90,
+    # The SDK puts the voice ID in the path as given, so it is quoted here.
+    audio = b"".join(
+        sdk_client(key, timeout=90).text_to_speech.convert(
+            quote(voice_id, safe=""),
+            text=text,
+            model_id=model,
+            voice_settings=voice_settings,
+            seed=seed,
+            output_format="mp3_44100_128",
+            request_options=NO_RETRIES,
+        )
     )
-    response.raise_for_status()
     with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as temporary:
-        temporary.write(response.content)
+        temporary.write(audio)
         source = Path(temporary.name)
     try:
         _to_48k_mono(source, out_wav)

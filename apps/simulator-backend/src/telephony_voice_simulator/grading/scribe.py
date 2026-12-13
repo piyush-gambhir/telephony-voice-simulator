@@ -20,23 +20,21 @@ REMOTE, LOCAL = 0, 1
 
 def transcribe(path: Path, key: str | None = None) -> list[dict[str, Any]] | None:
     """Word lists per channel, or None when Scribe is unavailable or fails."""
-    import httpx
+    from ..integrations.elevenlabs import NO_RETRIES, sdk_client
 
     key = key or os.environ.get("ELEVENLABS_API_KEY", "")
     if not key or not path.exists():
         return None
     try:
         with path.open("rb") as fh:
-            resp = httpx.post(
-                "https://api.elevenlabs.io/v1/speech-to-text",
-                headers={"xi-api-key": key},
-                data={"model_id": os.environ.get("ELEVENLABS_STT_MODEL", "scribe_v2"),
-                      "use_multi_channel": "true", "timestamps_granularity": "word"},
-                files={"file": (path.name, fh, "audio/wav")},
-                timeout=180,
+            result = sdk_client(key, timeout=180).speech_to_text.convert(
+                model_id=os.environ.get("ELEVENLABS_STT_MODEL", "scribe_v2"),
+                file=(path.name, fh, "audio/wav"),
+                use_multi_channel=True,
+                timestamps_granularity="word",
+                request_options=NO_RETRIES,
             )
-        resp.raise_for_status()
-        body = resp.json()
+        body = result.dict()
     except Exception:
         return None
     channels = body.get("transcripts") or [body]
