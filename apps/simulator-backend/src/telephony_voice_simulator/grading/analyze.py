@@ -125,8 +125,8 @@ def _transcribe_elevenlabs(path: Path, key: str) -> str | None:
 
     model = os.environ.get("ELEVENLABS_STT_MODEL", "scribe_v2")
     try:
-        with path.open("rb") as fh:
-            result = sdk_client(key, timeout=120).speech_to_text.convert(
+        with path.open("rb") as fh, sdk_client(key, timeout=120) as client:
+            result = client.speech_to_text.convert(
                 model_id=model,
                 file=(path.name, fh, "audio/wav"),
                 request_options=NO_RETRIES,

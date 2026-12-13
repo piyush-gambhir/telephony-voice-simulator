@@ -300,17 +300,18 @@ def _tts_elevenlabs(
     seed = _elevenlabs_seed()
     voice_settings = _elevenlabs_voice_settings(model)
     # The SDK puts the voice ID in the path as given, so it is quoted here.
-    audio = b"".join(
-        sdk_client(key, timeout=90).text_to_speech.convert(
-            quote(voice_id, safe=""),
-            text=text,
-            model_id=model,
-            voice_settings=voice_settings,
-            seed=seed,
-            output_format="mp3_44100_128",
-            request_options=NO_RETRIES,
+    with sdk_client(key, timeout=90) as client:
+        audio = b"".join(
+            client.text_to_speech.convert(
+                quote(voice_id, safe=""),
+                text=text,
+                model_id=model,
+                voice_settings=voice_settings,
+                seed=seed,
+                output_format="mp3_44100_128",
+                request_options=NO_RETRIES,
+            )
         )
-    )
     with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as temporary:
         temporary.write(audio)
         source = Path(temporary.name)

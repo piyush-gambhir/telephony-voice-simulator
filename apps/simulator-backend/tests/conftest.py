@@ -105,6 +105,8 @@ def elevenlabs_sdk(monkeypatch):
 
     Returns the requests seen.
     """
+    from contextlib import contextmanager
+
     import httpx
     from elevenlabs.client import ElevenLabs
 
@@ -115,9 +117,10 @@ def elevenlabs_sdk(monkeypatch):
             seen.append(request)
             return handler(request)
 
+        @contextmanager
         def build(key, *, timeout):
-            return ElevenLabs(api_key=key, httpx_client=httpx.Client(
-                transport=httpx.MockTransport(recorded)))
+            with httpx.Client(transport=httpx.MockTransport(recorded)) as http:
+                yield ElevenLabs(api_key=key, httpx_client=http)
 
         monkeypatch.setattr(elevenlabs, 'sdk_client', build)
         return seen

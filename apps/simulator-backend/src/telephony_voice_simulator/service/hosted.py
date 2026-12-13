@@ -19,6 +19,7 @@ from twilio.base.exceptions import TwilioException
 from ..integrations.livekit import agent_call as livekit_agent_call
 from ..telephony.twilio.hosted import deploy as hosted_deploy
 from ..telephony.twilio.hosted import grade as hosted_grade
+from ..telephony.twilio.sdk import closing
 from .errors import ConflictError, NotFoundError, ValidationError
 
 DEFAULT_SCENARIO = "stock_voicemail_beep_1000"
@@ -71,7 +72,8 @@ def queue_scenario(*, number: str, scenario: str) -> dict[str, Any]:
     """Append a scenario to the number's hosted queue, keeping existing claims."""
     with _translated():
         client, _account = hosted_grade.twilio_client()
-        queue = hosted_grade.queue_scenario(client, number, scenario)
+        with closing(client):
+            queue = hosted_grade.queue_scenario(client, number, scenario)
     return {"number": number, "scenario": scenario, "queue": queue}
 
 
@@ -88,14 +90,15 @@ def smoke_call(
     """
     with _translated():
         client, account = hosted_grade.twilio_client()
-        call = hosted_grade.smoke_call(
-            client,
-            account,
-            number=number,
-            scenario=scenario,
-            from_number=from_number or "",
-            log=log or hosted_grade._no_log,
-        )
+        with closing(client):
+            call = hosted_grade.smoke_call(
+                client,
+                account,
+                number=number,
+                scenario=scenario,
+                from_number=from_number or "",
+                log=log or hosted_grade._no_log,
+            )
     if call is None:
         raise NotFoundError("the inbound leg has no simulator state (was it a sim call?)")
     return {"passed": _passed([call]), "calls": [call]}
@@ -120,16 +123,17 @@ def grade_calls(
     skipped: list[str] = []
     with _translated():
         client, account = hosted_grade.twilio_client()
-        if call_sid:
-            sids = [call_sid]
-        else:
-            sids = [c["sid"] for c in hosted_grade.inbound_legs(client, account, number, last)]
-        for sid in sids:
-            call = hosted_grade.grade_call_detail(client, account, sid, log=log)
-            if call is None:
-                skipped.append(sid)
+        with closing(client):
+            if call_sid:
+                sids = [call_sid]
             else:
-                calls.append(call)
+                sids = [c["sid"] for c in hosted_grade.inbound_legs(client, account, number, last)]
+            for sid in sids:
+                call = hosted_grade.grade_call_detail(client, account, sid, log=log)
+                if call is None:
+                    skipped.append(sid)
+                else:
+                    calls.append(call)
     if call_sid and not calls:
         raise NotFoundError(f"{call_sid}: no sim state doc (was this a sim call?)")
     return {"passed": _passed(calls), "calls": calls, "skipped": skipped}

@@ -8,6 +8,8 @@ ElevenLabs dashboard.
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 import httpx
@@ -38,14 +40,16 @@ def evaluation_model() -> str:
     return os.environ.get("ELEVENLABS_EVALUATION_MODEL", "") or DEFAULT_EVALUATION_MODEL
 
 
-def sdk_client(key: str, *, timeout: float) -> ElevenLabs:
-    """The official SDK client, for text-to-speech and speech-to-text.
+@contextmanager
+def sdk_client(key: str, *, timeout: float) -> Iterator[ElevenLabs]:
+    """The official SDK client, for text-to-speech and speech-to-text, closed on exit.
 
     Imported on use because the SDK is slow to import.
     """
     from elevenlabs.client import ElevenLabs
 
-    return ElevenLabs(api_key=key, timeout=timeout, follow_redirects=False)
+    with httpx.Client(timeout=timeout, follow_redirects=False) as http:
+        yield ElevenLabs(api_key=key, timeout=timeout, httpx_client=http)
 
 
 def _headers() -> dict[str, str]:

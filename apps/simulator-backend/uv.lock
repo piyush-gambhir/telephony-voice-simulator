@@ -1035,6 +1035,7 @@ dependencies = [
     { name = "numpy" },
     { name = "pymysql" },
     { name = "pyyaml" },
+    { name = "requests" },
     { name = "soundfile" },
     { name = "twilio" },
 ]
@@ -1056,6 +1057,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pymysql", specifier = ">=1.2.4" },
     { name = "pyyaml", specifier = ">=6.0.4" },
+    { name = "requests", specifier = ">=2.20" },
     { name = "soundfile", specifier = ">=0.14.0" },
     { name = "twilio", specifier = ">=9.14.0" },
 ]

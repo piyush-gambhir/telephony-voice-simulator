@@ -26,10 +26,13 @@ class TwilioManagementError(RuntimeError):
 
 
 @asynccontextmanager
-async def _client(credentials: tuple[str, str]) -> AsyncIterator[Client]:
+async def _client(credentials: tuple[str, str], action: str) -> AsyncIterator[Client]:
+    """An SDK client; a request that gets no response raises ``TwilioManagementError``."""
     client = async_rest_client(*credentials, timeout=TIMEOUT_SECONDS)
     try:
         yield client
+    except (aiohttp.ClientError, TimeoutError) as exc:
+        raise TwilioManagementError(f"Twilio {action} failed (no response).") from exc
     finally:
         await client.http_client.close()
 
@@ -45,7 +48,7 @@ class TwilioNumberManager:
         return account_sid, auth_token
 
     async def list_numbers(self) -> list[dict[str, Any]]:
-        async with _client(self._credentials()) as client:
+        async with _client(self._credentials(), "number inventory request") as client:
             try:
                 numbers = await client.incoming_phone_numbers.list_async(page_size=1000)
             except TwilioException as exc:
@@ -56,7 +59,7 @@ class TwilioNumberManager:
 
     async def find_number(self, phone_number: str) -> dict[str, Any]:
         """The one account number matching an E.164 value; anything else is an error."""
-        async with _client(self._credentials()) as client:
+        async with _client(self._credentials(), "number lookup") as client:
             try:
                 matches = await client.incoming_phone_numbers.list_async(
                     phone_number=phone_number
@@ -93,7 +96,7 @@ class TwilioNumberManager:
             changes["status_callback_method"] = status_callback_method
         if not changes:
             raise TwilioManagementError("No Twilio number changes were requested.")
-        async with _client(credentials) as client:
+        async with _client(credentials, "number update") as client:
             try:
                 number = await client.incoming_phone_numbers(
                     provider_resource_id
@@ -115,7 +118,7 @@ class TwilioNumberManager:
         """
         credentials = self._credentials()
         try:
-            async with _client(credentials) as client:
+            async with _client(credentials, "call request") as client:
                 call = await client.calls.create_async(
                     from_=from_number, to=to_number, url=url, method="POST",
                     status_callback=status_callback, status_callback_method="POST",
@@ -123,6 +126,4 @@ class TwilioNumberManager:
                 )
         except TwilioException as exc:
             raise TwilioManagementError(f"Twilio call request failed ({http_status(exc)}).") from exc
-        except (aiohttp.ClientError, TimeoutError) as exc:
-            raise TwilioManagementError("Twilio call request failed (no response).") from exc
         return fields(call)

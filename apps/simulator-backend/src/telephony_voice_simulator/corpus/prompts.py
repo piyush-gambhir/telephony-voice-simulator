@@ -104,16 +104,17 @@ def _elevenlabs(
     )
     voice_settings = _elevenlabs_voice_settings(config, model)
     seed = _elevenlabs_seed()
-    audio = elevenlabs_api.sdk_client(api_key, timeout=90).text_to_speech.convert(
-        voice_id,
-        text=text,
-        model_id=model,
-        voice_settings=voice_settings,
-        seed=seed,
-        output_format="mp3_44100_128",
-        request_options=elevenlabs_api.NO_RETRIES,
-    )
-    output.write_bytes(b"".join(audio))
+    with elevenlabs_api.sdk_client(api_key, timeout=90) as client:
+        audio = client.text_to_speech.convert(
+            voice_id,
+            text=text,
+            model_id=model,
+            voice_settings=voice_settings,
+            seed=seed,
+            output_format="mp3_44100_128",
+            request_options=elevenlabs_api.NO_RETRIES,
+        )
+        output.write_bytes(b"".join(audio))
     voice_fingerprint = hashlib.sha256(voice_id.encode()).hexdigest()[:12]
     return {
         "engine": "elevenlabs",

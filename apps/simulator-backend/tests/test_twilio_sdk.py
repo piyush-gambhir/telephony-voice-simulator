@@ -145,3 +145,53 @@ async def test_async_client_applies_its_timeout(monkeypatch) -> None:
     await client.http_client.request("GET", "https://api.twilio.com", timeout=None)
     await client.http_client.close()
     assert seen["timeout"] == 2.5
+
+
+async def test_edge_and_region_in_the_environment_do_not_move_requests(monkeypatch) -> None:
+    from twilio.http.async_http_client import AsyncTwilioHttpClient
+    from twilio.http.http_client import TwilioHttpClient
+
+    from telephony_voice_simulator.telephony.twilio import sdk
+
+    monkeypatch.setenv("TWILIO_EDGE", "sydney")
+    monkeypatch.setenv("TWILIO_REGION", "au1")
+    urls: list[str] = []
+
+    def record(self, method, url, **kwargs):
+        urls.append(url)
+        from twilio.http.response import Response
+
+        return Response(201, '{"sid": "CA1"}')
+
+    async def record_async(self, method, url, **kwargs):
+        return record(self, method, url, **kwargs)
+
+    monkeypatch.setattr(TwilioHttpClient, "request", record)
+    monkeypatch.setattr(AsyncTwilioHttpClient, "request", record_async)
+    sdk.rest_client("AC1", "token", timeout=5).calls.create(to="+1", from_="+2", url="https://u")
+    client = sdk.async_rest_client("AC1", "token", timeout=5)
+    await client.calls.create_async(to="+1", from_="+2", url="https://u")
+    await client.http_client.close()
+    assert urls == ["https://api.twilio.com/2010-04-01/Accounts/AC1/Calls.json"] * 2
+
+
+def test_closing_closes_the_sync_session(monkeypatch) -> None:
+    from telephony_voice_simulator.telephony.twilio import sdk
+
+    client = sdk.rest_client("AC1", "token", timeout=5)
+    closed = []
+    monkeypatch.setattr(client.http_client.session, "close", lambda: closed.append(True))
+    with sdk.closing(client):
+        pass
+    assert closed == [True]
+
+
+async def test_list_numbers_without_a_response_is_a_management_error(async_twilio) -> None:
+    import aiohttp
+
+    def refuse(_request):
+        raise aiohttp.ClientConnectionError("down")
+
+    async_twilio(refuse)
+    with pytest.raises(management.TwilioManagementError, match=r"inventory request failed \(no response\)"):
+        await management.TwilioNumberManager().list_numbers()

@@ -26,8 +26,8 @@ def transcribe(path: Path, key: str | None = None) -> list[dict[str, Any]] | Non
     if not key or not path.exists():
         return None
     try:
-        with path.open("rb") as fh:
-            result = sdk_client(key, timeout=180).speech_to_text.convert(
+        with path.open("rb") as fh, sdk_client(key, timeout=180) as client:
+            result = client.speech_to_text.convert(
                 model_id=os.environ.get("ELEVENLABS_STT_MODEL", "scribe_v2"),
                 file=(path.name, fh, "audio/wav"),
                 use_multi_channel=True,

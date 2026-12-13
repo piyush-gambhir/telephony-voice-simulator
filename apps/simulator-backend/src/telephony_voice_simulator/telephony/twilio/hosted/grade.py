@@ -47,6 +47,7 @@ def _no_log(_line: str) -> None:
 
 
 def twilio_client() -> tuple[Client, str]:
+    """A client and the account SID; use the client inside ``with sdk.closing(client):``."""
     sid = os.environ.get("TWILIO_ACCOUNT_SID", "")
     token = os.environ.get("TWILIO_AUTH_TOKEN", "")
     if not sid or not token:
