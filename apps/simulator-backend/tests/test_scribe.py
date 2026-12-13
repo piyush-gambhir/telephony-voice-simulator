@@ -53,3 +53,34 @@ def test_a_caller_who_speaks_first_is_flagged():
     channels = [{"channel": 0, "words": _words(("Sure", 5.0, 5.3))},
                 {"channel": 1, "words": _words(("Hi", 0.2, 0.4))}]
     assert scribe.summarize(channels)["caller_spoke_first"] is True
+
+
+def test_transcribe_sends_a_multichannel_request_and_reads_words(tmp_path, elevenlabs_sdk):
+    import httpx
+
+    audio = tmp_path / "call.wav"
+    audio.write_bytes(b"RIFF")
+    seen = elevenlabs_sdk(lambda _r: httpx.Response(200, json={"transcripts": [
+        {"channel_index": 1, "language_code": "en", "language_probability": 1.0, "text": "Hi",
+         "words": [{"text": "Hi", "start": 0.5, "end": 0.7, "type": "word", "logprob": 0.0},
+                   {"text": " ", "start": 0.7, "end": 0.8, "type": "spacing", "logprob": 0.0}]},
+    ]}))
+    assert scribe.transcribe(audio, key="k") == [
+        {"channel": 1, "words": [{"text": "Hi", "start": 0.5, "end": 0.7}]}
+    ]
+    body = seen[0].content
+    assert seen[0].url.path == "/v1/speech-to-text"
+    for field in (b'name="use_multi_channel"\r\n\r\ntrue', b'name="timestamps_granularity"\r\n\r\nword',
+                  b'name="model_id"\r\n\r\nscribe_v2', b'filename="call.wav"'):
+        assert field in body
+    assert len(seen) == 1
+
+
+def test_transcribe_failure_is_no_evidence_and_not_retried(tmp_path, elevenlabs_sdk):
+    import httpx
+
+    audio = tmp_path / "call.wav"
+    audio.write_bytes(b"RIFF")
+    seen = elevenlabs_sdk(lambda _r: httpx.Response(503, text="busy"))
+    assert scribe.transcribe(audio, key="k") is None
+    assert len(seen) == 1

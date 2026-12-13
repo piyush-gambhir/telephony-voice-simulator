@@ -85,25 +85,13 @@ def test_elevenlabs_requires_both_key_and_voice_id(
 
 
 def test_elevenlabs_generation_records_only_a_voice_fingerprint(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, elevenlabs_sdk
 ) -> None:
-    request: dict[str, object] = {}
-
-    class Response:
-        content = b"mock-mp3"
-
-        @staticmethod
-        def raise_for_status() -> None:
-            return None
+    import httpx
 
     monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
-    monkeypatch.setenv("ELEVENLABS_VOICE_ID", "private-voice-id")
-
-    def fake_post(*_args: object, **kwargs: object) -> Response:
-        request.update(kwargs)
-        return Response()
-
-    monkeypatch.setattr("httpx.post", fake_post)
+    monkeypatch.setenv("ELEVENLABS_VOICE_ID", "private/voice-id")
+    seen = elevenlabs_sdk(lambda _r: httpx.Response(200, content=b"mock-mp3"))
     monkeypatch.setattr(
         build_corpus,
         "_to_48k_mono",
@@ -125,8 +113,13 @@ def test_elevenlabs_generation_records_only_a_voice_fingerprint(
         "speed": 1.0,
     }
     assert metadata["generator_seed"] == 42
-    assert "private-voice-id" not in json.dumps(metadata)
-    assert request["json"] == {
+    assert "private/voice-id" not in json.dumps(metadata)
+    request = seen[0]
+    assert request.url.raw_path == (
+        b"/v1/text-to-speech/private%2Fvoice-id?output_format=mp3_44100_128"
+    )
+    assert request.headers["xi-api-key"] == "test-key"
+    assert json.loads(request.content) == {
         "text": "Clean-room prompt.",
         "model_id": "eleven_v3",
         "voice_settings": {

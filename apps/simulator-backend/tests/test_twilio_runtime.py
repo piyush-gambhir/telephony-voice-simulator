@@ -1103,11 +1103,11 @@ def test_full_call_recording_requests_completion_callback(monkeypatch) -> None:
     monkeypatch.setenv("PUBLIC_BASE_URL", "https://sim.example.com")
 
     assert twilio_recordings.audit_recording_payload() == {
-        "RecordingChannels": "dual",
-        "RecordingTrack": "both",
-        "RecordingStatusCallback": "https://sim.example.com/twilio/recording",
-        "RecordingStatusCallbackMethod": "POST",
-        "RecordingStatusCallbackEvent": "completed absent",
+        "recording_channels": "dual",
+        "recording_track": "both",
+        "recording_status_callback": "https://sim.example.com/twilio/recording",
+        "recording_status_callback_method": "POST",
+        "recording_status_callback_event": "completed absent",
     }
 
 

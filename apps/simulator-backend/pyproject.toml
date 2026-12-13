@@ -13,6 +13,9 @@ dependencies = [
     "soundfile>=0.14.0",
     "httpx>=0.29.0",
     "pymysql>=1.2.4",
+    "twilio>=9.14.0",
+    "elevenlabs>=2.82.0",
+    "requests>=2.20",
 ]
 
 [dependency-groups]

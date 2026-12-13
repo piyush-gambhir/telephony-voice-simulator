@@ -57,3 +57,72 @@ def fake_agents(monkeypatch, tmp_path):
     monkeypatch.setattr(customer_agents, '_VARIANT_AGENTS', {})
     monkeypatch.setattr(customer_agents, '_PINNED_BRANCHES', {})
     return agents
+
+
+class _MockTwilioHttp:
+    """Sends the Twilio SDK's requests to an ``httpx.MockTransport`` handler."""
+
+    is_async = False
+    timeout = None
+
+    def __init__(self, handler):
+        import httpx
+
+        self._client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    def request(self, method, url, params=None, data=None, headers=None, auth=None,
+                timeout=None, allow_redirects=False):
+        from twilio.http.response import Response
+
+        r = self._client.request(method, url, params=params, data=data, headers=headers)
+        return Response(r.status_code, r.text, r.headers)
+
+
+@pytest.fixture()
+def twilio_sdk():
+    """Builds a real Twilio SDK client whose HTTP goes to an httpx handler."""
+    from twilio.rest import Client
+
+    def build(handler, account='AC1'):
+        return Client(account, 'token', http_client=_MockTwilioHttp(handler), environment={})
+
+    return build
+
+
+class _MockAsyncTwilioHttp(_MockTwilioHttp):
+    is_async = True
+
+    async def request(self, *args, **kwargs):
+        return super().request(*args, **kwargs)
+
+    async def close(self):
+        return None
+
+
+@pytest.fixture()
+def elevenlabs_sdk(monkeypatch):
+    """Route ``elevenlabs.sdk_client`` to a real SDK client over an httpx handler.
+
+    Returns the requests seen.
+    """
+    from contextlib import contextmanager
+
+    import httpx
+    from elevenlabs.client import ElevenLabs
+
+    seen = []
+
+    def install(handler):
+        def recorded(request):
+            seen.append(request)
+            return handler(request)
+
+        @contextmanager
+        def build(key, *, timeout):
+            with httpx.Client(transport=httpx.MockTransport(recorded)) as http:
+                yield ElevenLabs(api_key=key, httpx_client=http)
+
+        monkeypatch.setattr(elevenlabs, 'sdk_client', build)
+        return seen
+
+    return install

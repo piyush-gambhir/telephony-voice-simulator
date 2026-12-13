@@ -8,13 +8,20 @@ ElevenLabs dashboard.
 from __future__ import annotations
 
 import os
-from typing import Any
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, Any
 
 import httpx
+
+if TYPE_CHECKING:
+    from elevenlabs.client import ElevenLabs
 
 API_URL = "https://api.elevenlabs.io"
 TIMEOUT_SECONDS = 10.0
 DEFAULT_EVALUATION_MODEL = "gpt-6-luna"
+# Pass as ``request_options`` on SDK calls: the SDK retries 429/5xx twice by default.
+NO_RETRIES = {"max_retries": 0}
 
 
 class ElevenLabsError(RuntimeError):
@@ -31,6 +38,18 @@ def api_key() -> str:
 def evaluation_model() -> str:
     """The OpenAI model ElevenLabs uses to judge tests and play the simulated dealership."""
     return os.environ.get("ELEVENLABS_EVALUATION_MODEL", "") or DEFAULT_EVALUATION_MODEL
+
+
+@contextmanager
+def sdk_client(key: str, *, timeout: float) -> Iterator[ElevenLabs]:
+    """The official SDK client, for text-to-speech and speech-to-text, closed on exit.
+
+    Imported on use because the SDK is slow to import.
+    """
+    from elevenlabs.client import ElevenLabs
+
+    with httpx.Client(timeout=timeout, follow_redirects=False) as http:
+        yield ElevenLabs(api_key=key, timeout=timeout, httpx_client=http)
 
 
 def _headers() -> dict[str, str]:

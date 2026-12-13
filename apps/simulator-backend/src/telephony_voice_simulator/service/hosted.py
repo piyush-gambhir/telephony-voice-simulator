@@ -13,10 +13,13 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import requests
+from twilio.base.exceptions import TwilioException
 
 from ..integrations.livekit import agent_call as livekit_agent_call
 from ..telephony.twilio.hosted import deploy as hosted_deploy
 from ..telephony.twilio.hosted import grade as hosted_grade
+from ..telephony.twilio.sdk import closing
 from .errors import ConflictError, NotFoundError, ValidationError
 
 DEFAULT_SCENARIO = "stock_voicemail_beep_1000"
@@ -33,7 +36,7 @@ def _translated() -> Iterator[None]:
         raise ValidationError(str(exc)) from exc
     except LookupError as exc:
         raise NotFoundError(str(exc.args[0] if exc.args else exc)) from exc
-    except (httpx.HTTPError, RuntimeError) as exc:
+    except (TwilioException, requests.RequestException, httpx.HTTPError, RuntimeError) as exc:
         raise ConflictError(f"Twilio request failed: {exc}") from exc
 
 
@@ -69,7 +72,7 @@ def queue_scenario(*, number: str, scenario: str) -> dict[str, Any]:
     """Append a scenario to the number's hosted queue, keeping existing claims."""
     with _translated():
         client, _account = hosted_grade.twilio_client()
-        with client:
+        with closing(client):
             queue = hosted_grade.queue_scenario(client, number, scenario)
     return {"number": number, "scenario": scenario, "queue": queue}
 
@@ -87,7 +90,7 @@ def smoke_call(
     """
     with _translated():
         client, account = hosted_grade.twilio_client()
-        with client:
+        with closing(client):
             call = hosted_grade.smoke_call(
                 client,
                 account,
@@ -120,7 +123,7 @@ def grade_calls(
     skipped: list[str] = []
     with _translated():
         client, account = hosted_grade.twilio_client()
-        with client:
+        with closing(client):
             if call_sid:
                 sids = [call_sid]
             else:
