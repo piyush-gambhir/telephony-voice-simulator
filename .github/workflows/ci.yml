@@ -14,6 +14,31 @@ concurrency:
 
 jobs:
   backend:
+    name: backend
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/simulator-backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/simulator-backend/uv.lock
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run pytest --ignore=tests/test_mysql_integration.py
+      - run: uv run telephony-voice-sim scenarios validate --all
+      - run: uv run python ../../scripts/check_python_licenses.py
+      - run: uv run telephony-voice-sim uat check --config config/uat.example.yaml
+      - run: uv run telephony-voice-sim regression plan --suite config/regression.example.yaml
+      - run: uv run telephony-voice-sim corpus prompts --check
+      - run: uv build
+      - run: uv run python ../../scripts/check_public_release.py --archives-in dist
+
+  backend-mysql:
+    name: backend-mysql
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     services:
@@ -43,20 +68,10 @@ jobs:
           enable-cache: true
           cache-dependency-glob: apps/simulator-backend/uv.lock
       - run: uv sync --frozen
-      - run: uv run ruff check .
-      - run: uv run pytest
-      - run: uv run telephony-voice-sim scenarios validate --all
-      - run: uv run python ../../scripts/check_python_licenses.py
-      - run: uv run telephony-voice-sim uat check --config config/uat.example.yaml
-      - run: uv run telephony-voice-sim regression plan --suite config/regression.example.yaml
-      - run: uv run telephony-voice-sim corpus prompts --check
-      - run: uv build
-      - run: uv run python ../../scripts/check_public_release.py --archives-in dist
+      - run: uv run pytest tests/test_mysql_integration.py
 
   web-console:
-    strategy:
-      matrix:
-        node: ["26.14.0"]
+    name: web-console
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
@@ -64,11 +79,18 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: ${{ matrix.node }}
+          node-version: "26.14.0"
           cache: pnpm
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.15"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.npm
+          key: ${{ runner.os }}-pip-npm-${{ hashFiles('deploy/twilio-ivr/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-pip-npm-
       - run: python3 -m pip install --disable-pip-version-check PyYAML==6.0.4
       - run: pnpm install --frozen-lockfile
       - run: npm ci --prefix deploy/twilio-ivr --ignore-scripts
@@ -80,17 +102,13 @@ jobs:
       - run: pnpm --filter web-console typecheck
       - run: pnpm ui:check
       - run: pnpm --filter web-console build
-      - run: python3 scripts/check_public_release.py
 
   deployment-config:
+    name: deployment-config
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version: '26.14.0'
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
       - name: Validate Compose files
         env:
           SIMULATOR_OPERATOR_TOKEN: ci-only-placeholder
@@ -100,28 +118,29 @@ jobs:
           SIMULATOR_PRIVATE_CORPUS_DIR: apps/simulator-backend/src/telephony_voice_simulator/corpus
           PSTN_ACKNOWLEDGE_PUBLIC_AUDIO: "true"
         run: docker compose -f compose.yaml -f compose.pstn.yaml config --quiet
-      - name: Check Twilio Function syntax
-        run: node --check deploy/twilio-ivr/functions/ivr.protected.js
-      - name: Build backend image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
-        with:
-          context: apps/simulator-backend
-          push: false
-      - name: Build web-console image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
-        with:
-          context: .
-          file: apps/web-console/Dockerfile
-          push: false
 
-  required-web-console:
-    name: web-console
-    needs: web-console
-    if: always()
+  docker-images:
+    name: docker-${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: backend
+            context: apps/simulator-backend
+            file: apps/simulator-backend/Dockerfile
+          - image: web-console
+            context: .
+            file: apps/web-console/Dockerfile
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 1
+    timeout-minutes: 10
     steps:
-      - name: Require both console runtimes
-        env:
-          RESULT: ${{ needs.web-console.result }}
-        run: test "$RESULT" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - name: Build ${{ matrix.image }} image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
