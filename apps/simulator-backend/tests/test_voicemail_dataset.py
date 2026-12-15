@@ -323,7 +323,6 @@ def test_screener_handoff_outcome_needs_speech_and_a_beep() -> None:
 
 def test_labels_compute_opening_text_and_structural_timing() -> None:
     labels = {e.id: entry_labels(CATALOG, e) for e in CATALOG.entries}
-    # A music bed before the speech does not end the opening; the real beep does.
     assert labels["noisy_or_music_greeting_01"]["opening_text"].startswith("Hey, thanks")
     assert labels["low_tone_before_beep_01"]["timing"]["beep_freqs_hz"] == [650]
     gate = labels["dtmf_gate_press_key_01"]

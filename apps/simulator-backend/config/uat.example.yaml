@@ -21,9 +21,3 @@ steps:
         - agent-call
         - --scenario
         - "{scenario}"
-
-#       type: http
-#       type: http
-#       type: command
-#       type: command
-#       type: command

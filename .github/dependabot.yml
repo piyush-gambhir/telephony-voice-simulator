@@ -26,7 +26,6 @@ updates:
       interval: weekly
     open-pull-requests-limit: 3
     ignore:
-      # typescript-eslint (via eslint-config-next) needs the TS 6 JS API;
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
     groups:

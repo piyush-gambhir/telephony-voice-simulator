@@ -10,8 +10,6 @@ function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-// Tokenize a pretty-printed JSON string into color-coded spans. Content is
-// fully HTML-escaped first, so injecting the resulting markup is safe.
 function highlight(json: string): string {
   return escapeHtml(json).replace(
     /("(?:\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*")(\s*:)?|\b(true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g,

@@ -39,7 +39,6 @@ def test_hosted_grade_aligns_message_timing_to_default_mark(tmp_path, monkeypatc
     import numpy as np
 
     wav = io.BytesIO()
-    # The message starts after the record window opens; speech at sample 0 would be indeterminate.
     silence = np.zeros(int(0.3 * SAMPLE_RATE), dtype=np.int16)
     sf.write(wav, np.concatenate([silence, synth_tone(300, 1)]), SAMPLE_RATE, format='WAV')
 

@@ -299,7 +299,6 @@ def _tts_elevenlabs(
     ).strip() or DEFAULT_ELEVENLABS_MODEL_ID
     seed = _elevenlabs_seed()
     voice_settings = _elevenlabs_voice_settings(model)
-    # The SDK puts the voice ID in the path as given, so it is quoted here.
     with sdk_client(key, timeout=90) as client:
         audio = b"".join(
             client.text_to_speech.convert(

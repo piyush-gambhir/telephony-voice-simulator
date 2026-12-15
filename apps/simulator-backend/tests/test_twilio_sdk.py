@@ -74,7 +74,6 @@ async def test_update_number_sends_only_requested_fields(async_twilio) -> None:
     )
     assert result["voice_url"] == "https://new"
     assert seen[0].url.path == "/2010-04-01/Accounts/AC1/IncomingPhoneNumbers/PN1.json"
-    # An empty callback is sent, which is how a restore clears it.
     assert parse_qs(seen[0].content.decode(), keep_blank_values=True) == {
         "VoiceUrl": ["https://new"], "VoiceMethod": ["POST"], "StatusCallback": [""],
         "StatusCallbackMethod": ["POST"]}

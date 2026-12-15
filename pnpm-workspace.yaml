@@ -8,8 +8,6 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 
-# eslint-config-next 16.4.6 bundles plugins whose peer ranges stop at ESLint 9
-# (no newer releases yet). Their rules run correctly on ESLint 10.
 peerDependencyRules:
   allowedVersions:
     eslint-plugin-import>eslint: "10"

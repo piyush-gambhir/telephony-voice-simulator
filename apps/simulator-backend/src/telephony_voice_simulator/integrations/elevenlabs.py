@@ -20,7 +20,6 @@ if TYPE_CHECKING:
 API_URL = "https://api.elevenlabs.io"
 TIMEOUT_SECONDS = 10.0
 DEFAULT_EVALUATION_MODEL = "gpt-6-luna"
-# Pass as ``request_options`` on SDK calls: the SDK retries 429/5xx twice by default.
 NO_RETRIES = {"max_retries": 0}
 
 
