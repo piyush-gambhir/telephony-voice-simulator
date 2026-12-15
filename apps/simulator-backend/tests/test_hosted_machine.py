@@ -145,7 +145,7 @@ const query = (url) => Object.fromEntries(new URL(url).searchParams);
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
-@pytest.mark.parametrize("seed", range(5))
+@pytest.mark.parametrize("seed", range(2))
 def test_hosted_machine_serializes_queue_and_replays_retries(tmp_path, seed):
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS)

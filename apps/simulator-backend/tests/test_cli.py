@@ -137,16 +137,21 @@ def test_console_script_points_to_unified_cli() -> None:
     assert set(scripts) == {"telephony-voice-sim"}
 
 
-@pytest.mark.parametrize("module", [
-    "telephony_voice_simulator.telephony.twilio.webhooks",
-    "telephony_voice_simulator.telephony.registry",
-])
-def test_carrier_entrypoints_import_in_a_fresh_process(module):
+def test_carrier_entrypoints_import_in_a_fresh_process() -> None:
     import subprocess
     import sys
+
     result = subprocess.run(
-        [sys.executable, "-c", f"import {module}; from telephony_voice_simulator.service import SimulatorService"],
-        capture_output=True, text=True, check=False,
+        [
+            sys.executable,
+            "-c",
+            "import telephony_voice_simulator.telephony.twilio.webhooks; "
+            "import telephony_voice_simulator.telephony.registry; "
+            "from telephony_voice_simulator.service import SimulatorService",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stderr
 

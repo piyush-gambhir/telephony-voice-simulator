@@ -138,11 +138,13 @@ def test_privacy_scrubbed_prompts_are_reserved_generic_and_checksum_bound() -> N
     assert template["metadata"]["customer_name"] == "Sample Contact"
 
 
+MANIFEST_NAMES = set(json.loads(ASSET_MANIFEST.read_text()))
+
+
 @pytest.mark.parametrize("path", SCENARIOS, ids=lambda path: path.stem)
 def test_scenarios_are_valid(path: Path) -> None:
     from telephony_voice_simulator.corpus.build import CORPUS
 
-    manifest_names = set(json.loads(ASSET_MANIFEST.read_text()))
     scenario = validate_scenario(yaml.safe_load(path.read_text()), source=path.name)
     for steps in scenario["machine"].values():
         if not isinstance(steps, list):
@@ -150,4 +152,4 @@ def test_scenarios_are_valid(path: Path) -> None:
         for step in steps:
             if "play" in step:
                 assert step["play"] in CORPUS, f"{path.name}: asset not in corpus"
-                assert step["play"] in manifest_names, f"{path.name}: missing asset provenance"
+                assert step["play"] in MANIFEST_NAMES, f"{path.name}: missing asset provenance"
