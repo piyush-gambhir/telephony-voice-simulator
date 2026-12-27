@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from itertools import batched
 from typing import Any
 
 from ..models import (
@@ -39,7 +40,26 @@ class CallsStoreMixin:
         ).fetchall()
         return [self._recording(row) for row in rows]
 
-    def _call(self, db: sqlite3.Connection, row: sqlite3.Row) -> IncomingCall:
+    def _calls(
+        self, db: sqlite3.Connection, rows: list[sqlite3.Row], *, include_recordings: bool = True
+    ) -> list[IncomingCall]:
+        recordings: dict[str, list[CallRecording]] = {row["id"]: [] for row in rows}
+        if include_recordings:
+            for ids in batched(recordings, 500):
+                placeholders = ", ".join("?" for _ in ids)
+                # Use the parent ID for grouping even with case-insensitive MySQL collations.
+                media = db.execute(
+                    f"""SELECT c.id AS parent_id, r.* FROM call_recordings AS r
+                        JOIN incoming_calls AS c ON c.id = r.call_id
+                        WHERE c.id IN ({placeholders}) ORDER BY r.created_at""",
+                    ids,
+                ).fetchall()
+                for item in media:
+                    recordings[item["parent_id"]].append(self._recording(item))
+        return [self._call(row, recordings[row["id"]]) for row in rows]
+
+    @staticmethod
+    def _call(row: sqlite3.Row, recordings: list[CallRecording]) -> IncomingCall:
         return IncomingCall(
             id=row["id"],
             provider=row["provider"],
@@ -53,7 +73,7 @@ class CallsStoreMixin:
             ended_at=row["ended_at"],
             duration_s=row["duration_s"],
             analysis=json.loads(row["analysis_json"]),
-            recordings=self._recordings_for(db, row["id"]),
+            recordings=recordings,
             created_at=row["created_at"],
             updated_at=row["updated_at"],
         )
@@ -125,7 +145,7 @@ class CallsStoreMixin:
             )
             row = db.execute("SELECT * FROM incoming_calls WHERE id = ?", (call_id,)).fetchone()
             assert row is not None
-            return self._call(db, row)
+            return self._call(row, self._recordings_for(db, row["id"]))
 
     def upsert_recording(
         self,
@@ -180,17 +200,19 @@ class CallsStoreMixin:
             assert row is not None
             return self._recording(row)
 
-    def list_incoming_calls(self, limit: int = 100) -> list[IncomingCall]:
+    def list_incoming_calls(
+        self, limit: int = 100, *, include_recordings: bool = True
+    ) -> list[IncomingCall]:
         with self._connect() as db:
             rows = db.execute(
                 "SELECT * FROM incoming_calls ORDER BY started_at DESC LIMIT ?", (limit,)
             ).fetchall()
-            return [self._call(db, row) for row in rows]
+            return self._calls(db, rows, include_recordings=include_recordings)
 
     def get_incoming_call(self, call_id: str) -> IncomingCall | None:
         with self._connect() as db:
             row = db.execute("SELECT * FROM incoming_calls WHERE id = ?", (call_id,)).fetchone()
-            return self._call(db, row) if row else None
+            return self._call(row, self._recordings_for(db, row["id"])) if row else None
 
     def list_calls_awaiting_finalization(self) -> list[IncomingCall]:
         """Recover grading and unfinished media independently of the history page limit."""
@@ -204,7 +226,7 @@ class CallsStoreMixin:
                    ))""",
                 ('%"finalization"%',),
             ).fetchall()
-            calls = [self._call(db, row) for row in rows]
+            calls = self._calls(db, rows)
         return [call for call in calls
                 if call.analysis.get("finalization", {}).get("state") in {"pending", "error"}
                 or any(recording.status in {"completed", "download_failed"} and not recording.local_path

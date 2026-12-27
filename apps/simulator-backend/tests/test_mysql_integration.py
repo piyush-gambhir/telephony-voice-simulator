@@ -97,6 +97,7 @@ def test_mysql_call_recording_upserts_and_deletion_tombstone(workspace):
         assert call.analysis == {"passed": None, "checks": []}
         assert len(call.recordings) == 1
         assert call.recordings[0].local_path == "/tmp/synthetic.wav"
+        assert call in store.list_incoming_calls()
         assert store.delete_incoming_call(call_id)
         assert store.get_recording(recording_id) is None
         assert store.upsert_incoming_call(call_id=call_id) is None
