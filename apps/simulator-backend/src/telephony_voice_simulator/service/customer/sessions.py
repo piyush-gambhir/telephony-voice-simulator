@@ -47,7 +47,7 @@ def list_sessions(store: SimulatorStore, *, limit: int = 20) -> list[dict[str, A
     if limit < 1:
         raise ValidationError("limit must be at least 1")
     sessions = []
-    for call in store.list_incoming_calls(limit=SCAN_LIMIT):
+    for call in store.list_incoming_calls(limit=SCAN_LIMIT, include_recordings=False):
         if "customer_dialogue" not in call.analysis:
             continue
         sessions.append(_session(call))
