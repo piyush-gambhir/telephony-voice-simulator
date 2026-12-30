@@ -1,3 +1,4 @@
+import { isGraded } from "@/lib/result-summary";
 import { content } from "@/lib/scenarios";
 import { identifierLabel } from "@/lib/display-text";
 import type {
@@ -241,42 +242,6 @@ export function findResult(results: Result[], id: string): Result | undefined {
   return results.find((result) => result.id === id || result.call?.id === id || result.run?.id === id);
 }
 
-export function findingLine(results: Result[]): { lead: string; detail: string | null } | null {
-  const failed = results.filter((result) => result.verdict === "failed");
-  const queued = results.filter((result) => result.verdict === "queued").length;
-  const graded = results.filter((result) =>
-    ["passed", "failed", "no_verdict"].includes(result.verdict)
-  ).length;
-  if (!failed.length) {
-    if (!graded) return null;
-    return {
-      lead: `All ${graded} graded results passed or are awaiting evidence.`,
-      detail: queued ? `${queued} queued for the next call.` : null,
-    };
-  }
-  const byCheck = new Map<string, Set<string>>();
-  for (const result of failed) {
-    const check = result.reason.check;
-    if (!check) continue;
-    const scenarios = byCheck.get(check) ?? new Set<string>();
-    scenarios.add(result.scenario);
-    byCheck.set(check, scenarios);
-  }
-  const counts = [...byCheck.keys()].map((check) => ({
-    check,
-    rows: failed.filter((result) => result.reason.check === check).length,
-    scenarios: byCheck.get(check)!.size,
-  }));
-  counts.sort((left, right) => right.rows - left.rows);
-  const top = counts[0];
-  return {
-    lead: `${failed.length} of ${results.length} failed.`,
-    detail: top
-      ? `${top.check} accounts for ${top.rows} of them across ${top.scenarios} ${top.scenarios === 1 ? "scenario" : "scenarios"}.`
-      : null,
-  };
-}
-
 export type Coverage = {
   scenario: Scenario;
   title: string;
@@ -292,7 +257,7 @@ export function buildCoverage(results: Result[], scenarios: Scenario[]): Coverag
     const rows = results.filter(
       (result) => result.scenario === scenario.name && result.verdict !== "queued" && result.verdict !== "cancelled"
     );
-    const graded = rows.filter((result) => result.verdict === "passed" || result.verdict === "failed");
+    const graded = rows.filter(isGraded);
     const passed = graded.filter((result) => result.verdict === "passed").length;
     return {
       scenario,

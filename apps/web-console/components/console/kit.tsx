@@ -162,10 +162,6 @@ export function PanelTitle({ children, aside }: { children: ReactNode; aside?: R
   );
 }
 
-export function GroupLabel({ children }: { children: ReactNode }) {
-  return <p className="t-micro text-subtle-foreground">{children}</p>;
-}
-
 export function EmptyStrip({ title, body, action }: { title: string; body?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-xl bg-surface-1 px-5 py-4">

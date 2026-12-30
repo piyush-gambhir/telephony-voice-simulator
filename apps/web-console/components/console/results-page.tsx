@@ -35,7 +35,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { findingLine, type Result, type Verdict } from "@/lib/results";
+import { findingLine } from "@/lib/result-summary";
+import type { Result, Verdict } from "@/lib/results";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 50;

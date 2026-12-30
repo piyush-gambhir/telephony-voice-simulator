@@ -202,8 +202,8 @@ controls the unified backend queue and does not enqueue hosted calls.
 
 `deploy/twilio-ivr` is the optional `twilio-run` workflow:
 
-Use Node 22 in this subproject. The pinned `twilio-run@5.0.1` declares Node
-20/22 support, while the main monorepo web console requires Node.js 26.15.1.
+Use Node 24.22.2 or later in the Node 24 series for this subproject, which pins
+`twilio-run@6.0.0`. The main monorepo web console uses Node.js 26.15.1.
 
 ```bash
 cd deploy/twilio-ivr

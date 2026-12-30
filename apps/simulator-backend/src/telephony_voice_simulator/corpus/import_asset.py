@@ -21,18 +21,14 @@ churn, while tests still enforce provenance for every prompt.
 from __future__ import annotations
 
 import hashlib
-import json
 import shutil
-import subprocess
 import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
 
-from .build import ASSETS_DIR, CORPUS, SAMPLE_RATE, SOURCE_MANIFEST
-
-MANIFEST = ASSETS_DIR.parent / "assets_manifest.json"
+from .build import ASSETS_DIR, CORPUS, _load_manifest, _to_48k_mono, _write_manifest
 
 SOURCE_TYPES = (
     "official_public",
@@ -76,50 +72,6 @@ def _source_to_temp(source: str) -> Path:
     return tmp
 
 
-def _to_48k_mono(src: Path, dst: Path) -> None:
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-y",
-            "-loglevel",
-            "error",
-            "-i",
-            str(src),
-            "-ar",
-            str(SAMPLE_RATE),
-            "-ac",
-            "1",
-            "-sample_fmt",
-            "s16",
-            str(dst),
-        ],
-        check=True,
-    )
-
-
-def _load_manifest() -> dict:
-    source = MANIFEST if MANIFEST.exists() else SOURCE_MANIFEST
-    if not source.exists():
-        return {}
-    return json.loads(source.read_text())
-
-
-def _write_manifest(manifest: dict) -> None:
-    with tempfile.NamedTemporaryFile(
-        mode="w",
-        encoding="utf-8",
-        prefix=".assets-manifest-",
-        suffix=".json",
-        dir=MANIFEST.parent,
-        delete=False,
-    ) as temporary:
-        json.dump(dict(sorted(manifest.items())), temporary, indent=2)
-        temporary.write("\n")
-        temporary.flush()
-        temporary_path = Path(temporary.name)
-    temporary_path.replace(MANIFEST)
-
-
 def import_audio_asset(
     *,
     asset: str,
@@ -157,7 +109,7 @@ def import_audio_asset(
         imported.unlink(missing_ok=True)
         normalized.unlink(missing_ok=True)
 
-    voice_hint, corpus_text = CORPUS[asset]
+    voice_hint, _ = CORPUS[asset]
     transcript = transcript.strip()
     manifest[asset] = {
         "source_type": source_type,
@@ -170,8 +122,6 @@ def import_audio_asset(
     }
     if transcript:
         manifest[asset]["transcript"] = transcript
-    else:
-        del corpus_text
 
     _write_manifest(manifest)
     return out

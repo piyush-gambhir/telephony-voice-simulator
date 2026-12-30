@@ -5,19 +5,25 @@ import json
 import shutil
 from pathlib import Path
 
-from telephony_voice_simulator.corpus import import_asset
+import pytest
+
+from telephony_voice_simulator.corpus import build, import_asset
 
 
-def test_import_asset_updates_manifest_and_audio(tmp_path: Path, monkeypatch) -> None:
+@pytest.mark.parametrize("existing", [False, True])
+def test_import_asset_updates_manifest_and_audio(tmp_path: Path, monkeypatch, existing: bool) -> None:
     assets = tmp_path / "assets"
     assets.mkdir()
-    manifest = tmp_path / "assets_manifest.json"
+    manifest = tmp_path / "metadata" / "custom.json"
+    if existing:
+        manifest.parent.mkdir()
+        manifest.write_text('{"previous.wav": {"source_type": "official_public"}}')
     source = tmp_path / "source.wav"
     fake_audio = b"fake-wav" * 10
     source.write_bytes(fake_audio)
 
     monkeypatch.setattr(import_asset, "ASSETS_DIR", assets)
-    monkeypatch.setattr(import_asset, "MANIFEST", manifest)
+    monkeypatch.setattr(build, "MANIFEST", manifest)
     monkeypatch.setattr(
         import_asset,
         "CORPUS",
@@ -36,7 +42,11 @@ def test_import_asset_updates_manifest_and_audio(tmp_path: Path, monkeypatch) ->
     assert out == assets / "ios26_name_reason_screen.wav"
     assert (assets / "ios26_name_reason_screen.wav").read_bytes() == fake_audio
 
-    row = json.loads(manifest.read_text())["ios26_name_reason_screen.wav"]
+    assert not (tmp_path / "assets_manifest.json").exists()
+    saved = json.loads(manifest.read_text())
+    if existing:
+        assert saved["previous.wav"] == {"source_type": "official_public"}
+    row = saved["ios26_name_reason_screen.wav"]
     assert row["source_type"] == "internal_device_capture"
     assert row["source_url"] == str(source)
     assert row["license_note"] == "Recorded from test device with consent"

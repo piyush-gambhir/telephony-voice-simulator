@@ -15,6 +15,7 @@
     "start:api": "python3 -m http.server 3000 --directory out",
     "start:pstn": "python3 -m http.server 3000 --directory out",
     "start:ivr": "python3 -m http.server 3000 --directory out",
+    "test": "node --test lib/*.test.mjs",
     "lint": "eslint .",
     "ui:check": "python3 ../../scripts/check_web_theme.py",
     "license:check": "python3 ../../scripts/check_javascript_licenses.py --project web",
