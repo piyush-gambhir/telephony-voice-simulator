@@ -81,38 +81,3 @@ export function JsonBlock({
     </div>
   );
 }
-
-/** Inline JSON: single-line color-coded, click-to-copy. */
-export function JsonInline({ value }: { value: unknown }) {
-  const compact = React.useMemo(() => {
-    if (typeof value === "string") {
-      try {
-        return JSON.stringify(JSON.parse(value));
-      } catch {
-        return value;
-      }
-    }
-    return JSON.stringify(value);
-  }, [value]);
-  const { copied, copy } = useCopy();
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      onClick={() => copy(compact)}
-      title="Click to copy"
-      className="h-auto max-w-full gap-1 bg-muted px-1.5 py-0.5 text-right font-mono text-xs"
-    >
-      <code
-        className="truncate"
-        dangerouslySetInnerHTML={{ __html: highlight(compact) }}
-      />
-      {copied ? (
-        <Check className="h-3 w-3 shrink-0 text-success" />
-      ) : (
-        <Copy className="h-3 w-3 shrink-0 text-muted-foreground/60" />
-      )}
-    </Button>
-  );
-}

@@ -24,6 +24,7 @@ import {
 import { QueueRunSheet } from "@/components/console/queue-run-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { isGraded } from "@/lib/result-summary";
 import { buildCoverage, type Coverage } from "@/lib/results";
 import type { Scenario } from "@/lib/simulator-api";
 import { cn } from "@/lib/utils";
@@ -86,7 +87,7 @@ export function ScenariosPage() {
       .sort((left, right) => attention(left) - attention(right) || left.title.localeCompare(right.title));
   }, [coverage, kind, query]);
 
-  const graded = results.filter((result) => result.verdict === "passed" || result.verdict === "failed");
+  const graded = results.filter(isGraded);
   const passed = graded.filter((result) => result.verdict === "passed").length;
   const failed = graded.length - passed;
   const noVerdict = results.filter((result) => result.verdict === "no_verdict").length;

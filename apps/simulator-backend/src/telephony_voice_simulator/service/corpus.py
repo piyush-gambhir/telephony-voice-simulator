@@ -60,7 +60,7 @@ def import_audio(
         )
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
-    return {"asset": asset, "source": source, "path": str(out), "manifest": str(import_asset.MANIFEST)}
+    return {"asset": asset, "source": source, "path": str(out), "manifest": str(CORPUS_MANIFEST)}
 
 
 def import_from_recording(
